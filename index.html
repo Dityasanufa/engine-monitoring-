@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engine Monitoring Dashboard 3D</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- KaTeX untuk rumus termal & tekanan -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- SIDEBAR KIRI -->
+    <aside class="sidebar">
+      <div class="app-header">
+        <span class="app-icon">⚙️</span>
+        <h1>Engine Monitoring</h1>
+      </div>
+
+      <!-- KARTU STATUS MESIN -->
+      <div id="statusCard" class="status-card status-normal">
+        <div class="status-label">STATUS OPERASIONAL MESIN</div>
+        <div id="statusText" class="status-value">NORMAL</div>
+      </div>
+
+      <!-- KARTU KONTROL SIMULASI MESIN -->
+      <div class="panel-card">
+        <div class="panel-title">KONTROL SIMULASI &amp; GANGGUAN</div>
+
+        <div class="input-row">
+          <div class="input-group">
+            <label for="rpmInput">Target RPM</label>
+            <input type="number" id="rpmInput" value="550" min="0" max="1000" step="25" />
+          </div>
+          <div class="input-group">
+            <label for="loadInput">Beban Mesin (%)</label>
+            <input type="number" id="loadInput" value="65" min="0" max="115" step="5" />
+          </div>
+        </div>
+
+        <div class="input-row">
+          <div class="input-group">
+            <label for="coolingInput">Pendingin (%)</label>
+            <input type="number" id="coolingInput" value="100" min="10" max="100" step="10" />
+          </div>
+          <div class="input-group">
+            <label for="ambientInput">Suhu Ruang (°C)</label>
+            <input type="number" id="ambientInput" value="32" min="15" max="55" step="1" />
+          </div>
+        </div>
+
+        <div class="button-row">
+          <button id="toggleSimBtn" class="btn btn-primary">⏸ Jeda Simulasi</button>
+          <button id="faultBtn" class="btn btn-warning">⚠️ Uji Overheat</button>
+          <button id="resetBtn" class="btn btn-danger">Reset</button>
+        </div>
+
+        <div class="slider-group">
+          <label for="loadSlider">Atur Beban Mesin: <strong id="loadSliderVal">65%</strong></label>
+          <input type="range" id="loadSlider" min="0" max="110" step="1" value="65" />
+        </div>
+      </div>
+
+      <!-- KARTU PARAMETER & TELEMETRI MESIN -->
+      <div class="panel-card">
+        <div class="panel-title">📊 TELEMETRI &amp; KALKULASI MESIN</div>
+
+        <!-- 1. Suhu Air Pendingin (Jacket Cooling Water) -->
+        <div class="calc-item">
+          <div class="calc-label">1. Suhu Jacket Water (T_jw)</div>
+          <div id="valTempJw" class="calc-result text-blue">78.5 °C (Batas: &lt; 88 °C)</div>
+          <div id="formulaTemp" class="formula-box"></div>
+        </div>
+
+        <!-- 2. Suhu Gas Buang (Exhaust Gas) -->
+        <div class="calc-item">
+          <div class="calc-label">2. Suhu Gas Buang (T_exh)</div>
+          <div id="valTempExh" class="calc-result text-red">345.0 °C (Batas: &lt; 420 °C)</div>
+          <div id="formulaExh" class="formula-box"></div>
+        </div>
+
+        <!-- 3. Tekanan Minyak Lumas (Lube Oil Pressure) -->
+        <div class="calc-item">
+          <div class="calc-label">3. Tekanan Lube Oil (P_lo)</div>
+          <div id="valPressLo" class="highlight-badge badge-green">P_lo = 4.25 bar (Normal)</div>
+          <div id="formulaPressLo" class="formula-box"></div>
+        </div>
+
+        <!-- 4. Tekanan Bahan Bakar & Scavenge Air -->
+        <div class="calc-item">
+          <div class="calc-label">4. Tekanan Fuel &amp; Scavenge Air</div>
+          <div id="valPressFuel" class="calc-result text-blue">P_fuel = 6.80 bar | P_scav = 1.85 bar</div>
+          <div id="formulaPressFuel" class="formula-box"></div>
+        </div>
+
+        <!-- 5. Estimasi Daya & Konsumsi BBM -->
+        <div class="calc-item">
+          <div class="calc-label">5. Daya Output &amp; SFOC</div>
+          <div id="valPower" class="calc-percent text-green">1,430 kW</div>
+          <div id="formulaPower" class="formula-box"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- AREA VISUALISASI KANAN -->
+    <main class="main-area">
+      <!-- TOP BAR -->
+      <header class="top-bar">
+        <button id="tab3dBtn" class="tab-btn active">🔧 3D Engine Room View</button>
+        <button id="resetCamBtn" class="tab-btn">🎯 Reset Kamera 3D</button>
+        <span id="liveClock" class="clock-badge">SIMULASI AKTIF • 00:00:00</span>
+      </header>
+
+      <!-- VIEWPORT ATAS: 3D MESIN INTERAKTIF -->
+      <section class="viewport-top" id="threeContainer">
+        <div class="view-badge">🔧 3D ENGINE MONITOR (Klik Kiri = Putar | Scroll = Zoom | Klik Kanan = Geser)</div>
+        <div id="hudOverlay" class="hud-overlay">
+          <div><strong>RPM:</strong> <span id="hudRpm">550</span> rpm</div>
+          <div><strong>T_JW:</strong> <span id="hudTemp">78.5</span> °C</div>
+          <div><strong>P_LO:</strong> <span id="hudPress">4.25</span> bar</div>
+        </div>
+      </section>
+
+      <!-- VIEWPORT BAWAH: GRAFIK REAL-TIME SUHU & TEKANAN -->
+      <section class="viewport-bottom">
+        <div class="view-badge">📈 GRAFIK REAL-TIME (Garis Merah = Suhu Jacket Water °C | Garis Biru = Tekanan Oli ×10 bar)</div>
+        <canvas id="trendCanvas"></canvas>
+      </section>
+    </main>
+  </div>
+
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
